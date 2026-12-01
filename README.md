@@ -627,5 +627,3 @@ Les outils externes sont lancés avec `ProcessBuilder`, en liste d'arguments et 
 ## 13. Avertissement légal
  
 Pour des raisons légales, je suis obligée de preciser que le téléchargement depuis un lien ne doit servir qu'à récupérer des contenus dont vous avez les droits, ou que la plateforme autorise explicitement à télécharger. Respectez les conditions d'utilisation des sites concernés et le droit d'auteur de votre pays. Le projet est fourni à titre d'apprentissage et personnel.
- #   M p 3 - c o z y - a p p - c -  
- 
