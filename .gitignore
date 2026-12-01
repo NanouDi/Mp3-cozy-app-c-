@@ -1,0 +1,16 @@
+# Données personnelles de la bibliothèque
+backend/data/
+
+# Résultats de compilation
+ui/bin/
+ui/obj/
+backend/target/
+
+# Fichiers temporaires et paramètres locaux
+.vs/
+.idea/
+*.user
+*.suo
+*.log
+Thumbs.db
+.DS_Store

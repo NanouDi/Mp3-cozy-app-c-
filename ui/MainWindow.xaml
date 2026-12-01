@@ -1,0 +1,162 @@
+<!-- Décrit les vues de la bibliothèque et du lecteur audio. -->
+<Window x:Class="BaddiePlayer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Baddie Player" Width="860" Height="860" MinWidth="500" MinHeight="500"
+        FontFamily="{StaticResource Pixel}"
+        Background="{StaticResource Black}">
+
+  <!-- Le canevas fixe est mis à l’échelle pour conserver la composition sur chaque fenêtre. -->
+  <Viewbox Stretch="Uniform">
+    <Grid Width="1006" Height="1006" ClipToBounds="True">
+
+      <!-- Navigation et pages de la bibliothèque. -->
+      <Grid x:Name="Shell">
+        <Image Source="/Assets/bg2.png" Stretch="UniformToFill"/>
+
+        <Canvas>
+          <Rectangle Canvas.Left="0" Canvas.Top="0" Width="236" Height="1006" Fill="{StaticResource Black}"/>
+          <Button Canvas.Left="2" Canvas.Top="253" Width="216" Height="78" Style="{StaticResource MaroonButton}" Content="ALL MUSIC"     Tag="music"     Click="Nav_Click"/>
+          <Button Canvas.Left="2" Canvas.Top="366" Width="216" Height="78" Style="{StaticResource MaroonButton}" Content="ARTISTS"       Tag="artists"   Click="Nav_Click"/>
+          <Button Canvas.Left="2" Canvas.Top="479" Width="216" Height="78" Style="{StaticResource MaroonButton}" Content="PLAYLIST"      Tag="playlists" Click="Nav_Click"/>
+          <Button Canvas.Left="2" Canvas.Top="592" Width="216" Height="78" Style="{StaticResource MaroonButton}" Content="Convertir"     Tag="convert"   Click="Nav_Click"/>
+          <Button Canvas.Left="2" Canvas.Top="705" Width="216" Height="78" Style="{StaticResource MaroonButton}" Content="Convertir web" Tag="web"       Click="Nav_Click"/>
+        </Canvas>
+
+        <!-- Pistes disponibles et actions de gestion. -->
+        <Canvas x:Name="PageMusic">
+          <Border Canvas.Left="329" Canvas.Top="60" Width="601" Height="111" Background="{StaticResource Maroon}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="THE BEST MOODS"/>
+          </Border>
+          <ListBox x:Name="SongList" Canvas.Left="290" Canvas.Top="205" Width="680" Height="560"
+                   Style="{StaticResource MaroonList}" MouseDoubleClick="SongList_DoubleClick"/>
+          <Button Canvas.Left="290" Canvas.Top="785" Width="215" Height="70" Style="{StaticResource MaroonButton}"
+                  FontSize="12" Content="Importer mp3" Click="Import_Click"/>
+          <Button Canvas.Left="522" Canvas.Top="785" Width="215" Height="70" Style="{StaticResource MaroonButton}"
+                  FontSize="12" Content="Modifier infos" Click="EditSong_Click"/>
+          <Button Canvas.Left="755" Canvas.Top="785" Width="215" Height="70" Style="{StaticResource MaroonButton}"
+                  FontSize="12" Content="Ajouter playlist" Click="AddToPlaylist_Click"/>
+        </Canvas>
+
+        <!-- Artistes et albums associés. -->
+        <Canvas x:Name="PageArtists" Visibility="Collapsed">
+          <Border Canvas.Left="329" Canvas.Top="60" Width="601" Height="111" Background="{StaticResource Maroon}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="THE BADDEST ARTISTS"/>
+          </Border>
+          <ListBox x:Name="ArtistList" Canvas.Left="290" Canvas.Top="205" Width="680" Height="650"
+                   Style="{StaticResource MaroonList}" MouseDoubleClick="ArtistList_DoubleClick"/>
+        </Canvas>
+
+        <!-- Playlists enregistrées et commandes associées. -->
+        <Canvas x:Name="PagePlaylists" Visibility="Collapsed">
+          <Border Canvas.Left="329" Canvas.Top="60" Width="601" Height="111" Background="{StaticResource Maroon}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="PLAYLISTS"/>
+          </Border>
+          <ListBox x:Name="PlaylistList" Canvas.Left="290" Canvas.Top="205" Width="680" Height="560"
+                   Style="{StaticResource MaroonList}" MouseDoubleClick="PlaylistList_DoubleClick"/>
+          <TextBox x:Name="NewPlaylistName" Canvas.Left="290" Canvas.Top="785" Width="330" Height="70"
+                   Background="{StaticResource White}" FontFamily="{StaticResource Pixel}" FontSize="16"
+                   VerticalContentAlignment="Center" Padding="10,0"/>
+          <Button Canvas.Left="640" Canvas.Top="785" Width="160" Height="70" Style="{StaticResource MaroonButton}"
+                  FontSize="14" Content="Créer" Click="CreatePlaylist_Click"/>
+          <Button Canvas.Left="810" Canvas.Top="785" Width="160" Height="70" Style="{StaticResource MaroonButton}"
+                  FontSize="14" Content="Supprimer" Click="DeletePlaylist_Click"/>
+        </Canvas>
+
+        <!-- Conversion de documents entre formats pris en charge. -->
+        <Canvas x:Name="PageConvert" Visibility="Collapsed">
+          <Border Canvas.Left="329" Canvas.Top="60" Width="601" Height="111" Background="{StaticResource Maroon}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Format to Format"/>
+          </Border>
+          <Button x:Name="PickButton" Canvas.Left="402" Canvas.Top="305" Width="460" Height="128"
+                  Style="{StaticResource MaroonButton}" FontSize="16" Content="Choisir un fichier…" Click="PickFile_Click"/>
+          <ComboBox x:Name="FromFormat" Canvas.Left="330" Canvas.Top="525" Style="{StaticResource WhiteCombo}"/>
+          <ComboBox x:Name="ToFormat"   Canvas.Left="752" Canvas.Top="525" Style="{StaticResource WhiteCombo}"/>
+          <TextBlock Canvas.Left="530" Canvas.Top="545" Width="220" Text="→" TextAlignment="Center"
+                     Foreground="{StaticResource White}" FontSize="36" FontFamily="{StaticResource Pixel}"/>
+          <Button x:Name="ConvertButton" Canvas.Left="456" Canvas.Top="665" Width="348" Height="90"
+                  Style="{StaticResource MaroonButton}" FontSize="20" Content="Télécharger" Click="Convert_Click"/>
+        </Canvas>
+
+        <!-- Téléchargement de médias depuis une URL autorisée. -->
+        <Canvas x:Name="PageWeb" Visibility="Collapsed">
+          <Border Canvas.Left="329" Canvas.Top="60" Width="601" Height="111" Background="{StaticResource Maroon}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Video from web"/>
+          </Border>
+          <Grid Canvas.Left="402" Canvas.Top="305" Width="460" Height="128">
+            <TextBox x:Name="UrlBox" Background="{StaticResource Maroon}" Foreground="{StaticResource White}"
+                     CaretBrush="White" BorderThickness="0" FontFamily="{StaticResource Pixel}" FontSize="13"
+                     TextWrapping="Wrap" VerticalContentAlignment="Center" Padding="14"/>
+            <TextBlock IsHitTestVisible="False" Text="Colle le lien ici" Foreground="#99FCFDFF"
+                       FontFamily="{StaticResource Pixel}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Text, ElementName=UrlBox}" Value="">
+                      <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </Grid>
+          <ComboBox x:Name="WebFormat" Canvas.Left="533" Canvas.Top="525" Style="{StaticResource WhiteCombo}" SelectedIndex="0">
+            <ComboBoxItem Content="mp3"/>
+            <ComboBoxItem Content="mp4"/>
+          </ComboBox>
+          <Button x:Name="WebButton" Canvas.Left="456" Canvas.Top="665" Width="348" Height="90"
+                  Style="{StaticResource MaroonButton}" FontSize="20" Content="Télécharger" Click="Web_Click"/>
+          <TextBlock Canvas.Left="402" Canvas.Top="790" Width="460" TextWrapping="Wrap"
+                     TextAlignment="Center" Foreground="{StaticResource White}" FontSize="12"/>
+        </Canvas>
+
+        <!-- Accès direct à l’écran du lecteur. -->
+        <Button x:Name="MiniBar" Margin="236,0,0,0" Height="64" VerticalAlignment="Bottom"
+                Style="{StaticResource MaroonButton}" FontSize="14" Content="♪  Ouvrir le lecteur" Click="OpenPlayer_Click"/>
+      </Grid>
+
+      <!-- Écran du lecteur et commandes de lecture. -->
+<Grid x:Name="PagePlayer" Visibility="Collapsed" Background="Black">
+  <Viewbox Margin="30">
+    <Canvas Width="371" Height="673">
+      <Image Source="/Assets/lecteur.png" Canvas.Left="0" Canvas.Top="0" Width="371" Height="673" Stretch="Fill"/>
+
+      <!-- Affichage des informations de piste et de la progression. -->
+      <Grid Canvas.Left="66" Canvas.Top="35" Width="238" Height="175" ClipToBounds="True">
+        <Canvas>
+          <Image x:Name="CdImage" Canvas.Left="14" Canvas.Top="32" Width="110" Height="110" RenderTransformOrigin="0.5,0.5">
+            <Image.RenderTransform>
+              <TransformGroup>
+                <RotateTransform x:Name="CdRotate"/>
+                <TranslateTransform x:Name="CdShift"/>
+              </TransformGroup>
+            </Image.RenderTransform>
+          </Image>
+
+          <TextBlock x:Name="ScreenTitle" Canvas.Left="136" Canvas.Top="46" Width="92"
+                     TextTrimming="CharacterEllipsis" FontFamily="{StaticResource Pixel}" FontSize="11" Foreground="#2B2B2B"/>
+          <TextBlock x:Name="ScreenArtist" Canvas.Left="136" Canvas.Top="68" Width="92"
+                     TextTrimming="CharacterEllipsis" FontFamily="{StaticResource Pixel}" FontSize="9" Foreground="#7A7A7A"/>
+
+          <TextBlock x:Name="ScreenTime" Canvas.Left="14" Canvas.Top="146" Width="210" TextAlignment="Center"
+                     FontFamily="{StaticResource Pixel}" FontSize="9" Foreground="#2B2B2B"/>
+
+          <Grid x:Name="ProgressTrack" Canvas.Left="14" Canvas.Top="162" Width="210" Height="5" Background="#D6D6D6" Cursor="Hand">
+            <Border x:Name="ProgressFill" Width="0" HorizontalAlignment="Left" Background="#E0459A"/>
+          </Grid>
+        </Canvas>
+      </Grid>
+
+      <!-- Zones d’interaction superposées aux commandes du lecteur. -->
+      <Button Canvas.Left="137" Canvas.Top="322" Width="97" Height="46" Style="{StaticResource HitButton}" Click="Menu_Click"/>
+      <Button Canvas.Left="58"  Canvas.Top="405" Width="72" Height="62" Style="{StaticResource HitButton}" Click="Prev_Click"/>
+      <Button Canvas.Left="241" Canvas.Top="405" Width="72" Height="62" Style="{StaticResource HitButton}" Click="Next_Click"/>
+      <Button Canvas.Left="137" Canvas.Top="385" Width="97" Height="97" Style="{StaticResource HitButton}" Click="PlayPause_Click"/>
+      <Button Canvas.Left="137" Canvas.Top="505" Width="97" Height="52" Style="{StaticResource HitButton}" Click="PlayPause_Click"/>
+    </Canvas>
+  </Viewbox>
+</Grid>
+    </Grid>
+  </Viewbox>
+</Window>

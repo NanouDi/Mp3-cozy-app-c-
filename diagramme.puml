@@ -1,0 +1,81 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+' ===== Backend Java =====
+class MusicLibrary {
+  +listSongs()
+  +uploadSong(file)
+  +listArtists()
+}
+class PlaylistLibrary {
+  +list()
+  +createPlaylist(name)
+  +deletePlaylist(id)
+}
+class Playlist {
+  +uuid id
+  +string name
+  +List<uuid> songIds
+  +addSong(song)
+  +removeSong(song)
+  +reorder(from, to)
+}
+class Song {
+  +uuid id
+  +string title
+  +string artist
+  +string album
+  +string sourceUri
+  +int durationSec
+}
+class Artist {
+  +uuid id
+  +string name
+  +int numberOfSongs
+  +int numberOfAlbums
+  +listAlbums()
+}
+class Album {
+  +uuid id
+  +string name
+  +string artistName
+  +int numberOfSongs
+  +listSongs()
+}
+class ConversionService {
+  +convert(file, from, to)
+}
+class WebDownloadService {
+  +download(url, format)
+}
+
+' ===== Interface C# =====
+class MusicPlayer {
+  +play(playlist)
+  +playSong(song)
+  +next()
+  +previous()
+  +pause()
+}
+class PlayQueue {
+  +addToEnd(song)
+  +next()
+  +previous()
+  +clear()
+}
+class ApiClient
+
+PlaylistLibrary "1" o-- "*" Playlist
+MusicLibrary "1" o-- "*" Song
+Playlist "1" o-- "*" Song : références
+Artist "1" o-- "1..*" Album
+Album "1" o-- "1..*" Song
+Artist "1" -- "1..*" Song : dérivé de song.artist
+MusicPlayer ..> Playlist
+MusicPlayer *-- PlayQueue
+MusicPlayer ..> ApiClient : stream
+ApiClient ..> MusicLibrary : REST
+ApiClient ..> PlaylistLibrary : REST
+ApiClient ..> ConversionService : REST
+ApiClient ..> WebDownloadService : REST
+@enduml
