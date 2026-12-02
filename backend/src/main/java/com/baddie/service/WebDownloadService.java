@@ -1,12 +1,15 @@
 package com.baddie.service;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.*;
-import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
 /**
  * Télécharge un média au moyen de yt-dlp et, si nécessaire, de FFmpeg.
@@ -55,5 +58,32 @@ public class WebDownloadService {
             return s.filter(p -> p.toString().endsWith(ext)).findFirst()
                     .orElseThrow(() -> new IOException("Aucun fichier produit"));
         }
+    }
+        /** Télécharge toute une playlist ou un album YouTube en mp3. Renvoie le dossier temporaire. */
+    public Path downloadPlaylist(String url) throws IOException, InterruptedException {
+        if (url == null) throw new IllegalArgumentException("Lien requis");
+        URI uri = URI.create(url.trim());
+        String scheme = uri.getScheme();
+        if (scheme == null || !(scheme.equals("http") || scheme.equals("https")) || uri.getHost() == null)
+            throw new IllegalArgumentException("Lien invalide (http/https requis)");
+
+        Path dir = Files.createTempDirectory("playlist-");
+        // dossier = nom de la playlist, fichiers = numéro + titre (l'ordre de l'album est conservé)
+        List<String> cmd = new ArrayList<>(List.of(ytDlp, "--yes-playlist", "--restrict-filenames",
+                "-o", dir.resolve("%(playlist_title|Import)s/%(autonumber)03d - %(title).80s.%(ext)s").toString(),
+                "-x", "--audio-format", "mp3"));
+        if (!ffmpeg.equals("ffmpeg")) cmd.addAll(List.of("--ffmpeg-location", ffmpeg));
+        cmd.add("--");
+        cmd.add(uri.toString());
+
+        try {
+            ProcessRunner.run(cmd, dir, 3600, "Installe yt-dlp et ffmpeg (winget install yt-dlp.yt-dlp  /  winget install Gyan.FFmpeg), puis FERME COMPLÈTEMENT et rouvre VS Code.");
+        } catch (IOException e) {
+            // yt-dlp renvoie une erreur si quelques titres échouent : on garde ce qui a été téléchargé
+            try (var s = Files.walk(dir)) {
+                if (s.noneMatch(p -> p.toString().endsWith(".mp3"))) throw e;
+            }
+        }
+        return dir;
     }
 }

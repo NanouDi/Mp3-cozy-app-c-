@@ -1,6 +1,7 @@
 package com.baddie.service;
 
 import com.baddie.model.*;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.jaudiotagger.audio.AudioFile;
@@ -21,11 +22,7 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Gère les fichiers audio, leurs métadonnées et l’index de la bibliothèque.
- *
- * <p>Les pistes sont stockées dans {@code data/music}; l’index est reconstruit au démarrage.</p>
- */
+/** Bibliothèque : les fichiers sont dans data/music, l'index est reconstruit au démarrage. */
 @Service
 public class MusicLibrary {
     public static final int CD_COUNT = 6;
@@ -35,7 +32,7 @@ public class MusicLibrary {
     private final ObjectMapper mapper = new ObjectMapper();
     private final Map<UUID, Song> songs = new LinkedHashMap<>();
     private final Map<UUID, Path> files = new HashMap<>();
-    private final Map<UUID, Integer> covers = new HashMap<>();   // Visuel de CD défini manuellement.
+    private final Map<UUID, Integer> covers = new HashMap<>();   // CD choisi à la main
 
     public MusicLibrary(@Value("${baddie.data-dir}") String dataDir) throws IOException {
         Path data = Paths.get(dataDir).toAbsolutePath().normalize();
@@ -45,9 +42,7 @@ public class MusicLibrary {
         Logger.getLogger("org.jaudiotagger").setLevel(Level.OFF);
         if (Files.exists(coversFile)) {
             try { covers.putAll(mapper.readValue(coversFile.toFile(), new TypeReference<Map<UUID, Integer>>() {})); }
-            catch (tools.jackson.core.JacksonException ignored) {
-                // Un index de visuels illisible est ignoré; les valeurs seront régénérées.
-            }
+            catch (JacksonException ignored) { /* fichier abîmé : on repart de zéro */ }
         }
     }
 
@@ -72,11 +67,9 @@ public class MusicLibrary {
                 artist = nonBlank(tag.getFirst(FieldKey.ARTIST), artist);
                 album = nonBlank(tag.getFirst(FieldKey.ALBUM), album);
             }
-        } catch (Exception ignored) {
-            // En l’absence de métadonnées lisibles, le nom du fichier sert de titre.
-        }
+        } catch (Exception ignored) { /* pas de tags : on garde le nom du fichier */ }
 
-        // Priorité au choix manuel, puis au visuel existant, puis à la rotation des CD.
+        // CD : choix manuel > CD déjà attribué > suivant dans la rotation (deux titres voisins ont des CD différents)
         Song previous = songs.get(id);
         int cd = covers.containsKey(id) ? covers.get(id)
                 : previous != null ? previous.cd()
@@ -125,6 +118,18 @@ public class MusicLibrary {
             mapper.writeValue(coversFile.toFile(), covers);
         }
         return index(file);
+    }
+
+    /** Déplace un fichier téléchargé dans data/music et l'indexe. */
+    public synchronized Song importFile(Path src) throws IOException {
+        String name = src.getFileName().toString();
+        Path target = musicDir.resolve(name).normalize();
+        if (Files.exists(target)) {
+            String base = name.replaceFirst("\\.mp3$", "");
+            target = musicDir.resolve(base + "-" + System.currentTimeMillis() + ".mp3");
+        }
+        Files.move(src, target);
+        return index(target);
     }
 
     public List<ArtistDto> listArtists() {
