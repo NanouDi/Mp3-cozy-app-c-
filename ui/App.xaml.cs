@@ -6,14 +6,21 @@ using System.Windows.Input;
 
 namespace BaddiePlayer;
 
-/// <summary>Gère le démarrage de l’application et de son backend local.</summary>
 public partial class App : Application
 {
+    /// <summary>Fichiers mp3 passés au lancement (« Ouvrir avec ») : importés par la fenêtre principale.</summary>
+    public static readonly List<string> StartupFiles = new();
+
     private Process? _backend;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        foreach (var a in e.Args)
+            if (a.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && File.Exists(a))
+                StartupFiles.Add(a);
+
         StartBackendIfNeeded();
 
         try
@@ -29,14 +36,13 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Vérifie si un service accepte les connexions sur le port local indiqué.</summary>
     private static bool PortOpen(int port)
     {
         try { using var c = new TcpClient("127.0.0.1", port); return true; }
         catch { return false; }
     }
 
-    /// <summary>Démarre le premier backend JAR adjacent à l’application si nécessaire.</summary>
+    /// <summary>Lance backend\*.jar à côté de l'exe si le backend ne tourne pas déjà.</summary>
     private void StartBackendIfNeeded()
     {
         if (PortOpen(8080)) return;

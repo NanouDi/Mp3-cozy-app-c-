@@ -1,6 +1,8 @@
 package com.baddie.web;
 
+import com.baddie.model.Song;
 import com.baddie.service.ConversionService;
+import com.baddie.service.MusicLibrary;
 import com.baddie.service.WebDownloadService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -12,16 +14,17 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 
-/** Expose les points d’accès de conversion de documents et de téléchargement de médias. */
 @RestController
 @RequestMapping("/api")
 public class ToolsController {
     private final ConversionService conversion;
     private final WebDownloadService webDownload;
+    private final MusicLibrary library;
 
-    public ToolsController(ConversionService conversion, WebDownloadService webDownload) {
+    public ToolsController(ConversionService conversion, WebDownloadService webDownload, MusicLibrary library) {
         this.conversion = conversion;
         this.webDownload = webDownload;
+        this.library = library;
     }
 
     @PostMapping(value = "/convert", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -35,6 +38,13 @@ public class ToolsController {
     public ResponseEntity<Resource> download(@RequestBody Map<String, String> body) throws IOException, InterruptedException {
         Path file = webDownload.download(body.get("url"), body.get("format"));
         return attachment(file, file.getFileName().toString());
+    }
+
+    /** Télécharge un lien en mp3 et l'ajoute directement à la bibliothèque. */
+    @PostMapping("/download/import")
+    public Song downloadAndImport(@RequestBody Map<String, String> body) throws IOException, InterruptedException {
+        Path file = webDownload.download(body.get("url"), "mp3");
+        return library.importFile(file);
     }
 
     private ResponseEntity<Resource> attachment(Path file, String name) {

@@ -56,21 +56,29 @@ Le développement a pris environ **deux mois** (j'étais en cours), sans compter
 - Vue **ARTISTS** : les titres regroupés par artiste et par album.
 ### Playlists
 - Créer et supprimer des playlists.
-- Ajouter un titre à une playlist.
+- Ajouter et retirer des titres, puis modifier leur ordre.
 - Lire une playlist en double-cliquant dessus.
+- Importer un dossier d'albums : les sous-dossiers contenant des MP3 deviennent des playlists.
+- Réorganiser une playlist avec les boutons ou par glisser-déposer.
 - Les playlists sont sauvegardées dans un fichier JSON, elles restent après un redémarrage.
+### File « À suivre »
+- Depuis un titre de la bibliothèque ou de la vue artiste, clic droit pour le lire ensuite ou l'ajouter à la fin de la file.
+- Consulter la file, lire immédiatement un titre, changer son ordre, le retirer ou vider la file.
+- À la fin d'un titre, la file passe avant la suite de l'album, de l'artiste ou de la playlist en cours (sauf si « répéter le titre » est activé).
 ### Lecteur iPod
 - Écran de lecture avec le titre, l'artiste, la durée écoulée et la durée totale.
 - Un **CD qui tourne** pendant la lecture et se met en pause avec la musique.(Et c'est grave cool)
 - À chaque changement de titre, le CD **glisse** hors de l'écran et le nouveau entre avec un petit rebond. Avec « suivant », il arrive de la droite ; avec « précédent », de la gauche.
 - Une **barre de progression rose**. Un clic dessus saute directement à cet endroit.
 - La molette de l'iPod est cliquable : menu (retour à la bibliothèque), précédent, suivant, play/pause.
+- Lecture aléatoire et répétition du titre ou du contexte.
 ### Convertisseur de documents
 - Conversion entre **PDF, EPUB, DOCX et PPTX**, dans les deux sens selon les cas.
 - Choix du format de départ et du format d'arrivée, puis téléchargement du fichier converti.
 - Les conversions qui n'ont pas de chemin direct passent par un PDF intermédiaire.
 ### Téléchargement depuis le web
 - Coller un lien de vidéo ou d'audio, choisir **mp3** ou **mp4**, puis télécharger.
+- Ajouter un téléchargement MP3 à la bibliothèque, ou importer une playlist/album YouTube dans une nouvelle playlist.
 - Seuls les liens `http` et `https` sont acceptés.
 ### Interface
 - Thème bordeaux et rose, avec un fond léopard et des icônes dessinées pour le projet.
@@ -85,7 +93,7 @@ Le développement a pris environ **deux mois** (j'étais en cours), sans compter
 │  FRONTEND  (ui/)        │  ───────────────────────────────►   │  BACKEND  (backend/)     │
 │  C# / WPF / .NET 8      │  ◄───────────────────────────────   │  Java / Spring Boot      │
 │  Affichage, animations, │   JSON, flux audio, fichiers        │  Bibliothèque, playlists,│
-│  lecteur, saisie        │                                     │  conversions, téléchargt │
+│  lecteur, saisie        │                                     │  imports, conversions    │
 └─────────────────────────┘                                     └────────────┬─────────────┘
                                                                              │ lance
                                                     ┌────────────────────────┼──────────────────────────┐
@@ -161,6 +169,7 @@ La logique métier est ici.
 | `PlaylistLibrary.java` | Gère les playlists. Elles sont chargées depuis `playlists.json` au démarrage et sauvegardées à chaque changement. |
 | `ConversionService.java` | Convertit les documents. Il choisit l'outil selon le couple de formats : LibreOffice pour DOCX/PPTX ↔ PDF, Calibre pour tout ce qui touche l'EPUB, et un PDF intermédiaire quand il n'existe pas de conversion directe (par exemple PPTX vers DOCX). Chaque conversion travaille dans un dossier temporaire et utilise un profil LibreOffice isolé, pour éviter les conflits avec une instance déjà ouverte. |
 | `WebDownloadService.java` | Télécharge un média depuis un lien avec **yt-dlp**. Il vérifie que le lien est en `http` ou `https`, puis utilise `--` avant l'URL pour qu'elle ne soit jamais interprétée comme une option. Pour le mp3, il extrait l'audio ; pour le mp4, il prend la meilleure vidéo et le meilleur son. |
+| `PlaylistImporter.java` | Télécharge une playlist ou un album YouTube, importe les MP3 dans la bibliothèque et crée une playlist en conservant l'ordre des pistes. |
 | `ProcessRunner.java` | Lance les outils externes **sans passer par un shell** (pas de `cmd`), ce qui évite l'injection de commandes. Il impose une limite de temps et renvoie un message clair avec la commande d'installation si l'outil est introuvable. |
 | `ToolStatusService.java` | Vérifie que yt-dlp, ffmpeg, LibreOffice et Calibre répondent, et renvoie leur état. Sert au diagnostic. |
  
@@ -172,7 +181,8 @@ Un contrôleur reçoit les requêtes HTTP et appelle les services.
 |---|---|
 | `LibraryController.java` | `GET /api/songs` · `GET /api/artists` · `POST /api/songs` (upload d'un MP3) · `PUT /api/songs/{id}` (modifier les infos) · `GET /api/songs/{id}/stream` (flux audio, avec gestion de l'avance rapide) |
 | `PlaylistController.java` | `GET /api/playlists` · `POST /api/playlists` · `DELETE /api/playlists/{id}` · `PUT /api/playlists/{id}/songs/{songId}` · `DELETE /api/playlists/{id}/songs/{songId}` · `POST /api/playlists/{id}/reorder` |
-| `ToolsController.java` | `POST /api/convert` (fichier + format de départ + format d'arrivée) · `POST /api/download` (lien + format) |
+| `ToolsController.java` | `POST /api/convert` (fichier + formats) · `POST /api/download` (lien + format) · `POST /api/download/import` (télécharge un MP3 et l'ajoute à la bibliothèque) |
+| `ImportController.java` | `POST /api/import/youtube-playlist` (importe une playlist/album YouTube dans la bibliothèque et crée une playlist) |
 | `StatusController.java` | `GET /api/tools/status` (état des outils externes) |
  
 Les erreurs métier (format non supporté, lien invalide, outil manquant) sont renvoyées au frontend sous la forme `{"error": "message"}`, pour qu'elles s'affichent dans l'application.
@@ -193,11 +203,11 @@ L'interface est en **WPF** (Windows Presentation Foundation), avec **.NET 8**. E
 |---|---|
 | `App.xaml` | Ressources globales : couleurs (`Maroon`, `Pink`, `White`, `Black`), police (`Pixel`), styles des boutons (`MaroonButton`, `HitButton`, `ImageButton`), des listes, des titres, de la barre de lecture et des listes déroulantes (`WhiteCombo`). |
 | `App.xaml.cs` | Démarrage de l'application. Lance `backend\*.jar` s'il ne tourne pas déjà, attend qu'il réponde, le ferme à la sortie, et charge le curseur `mouse.cur`. |
-| `MainWindow.xaml` | La disposition de la fenêtre. Tout est dessiné sur un canevas de 1006 × 1006 px, mis à l'échelle automatiquement. Contient la barre latérale, les pages (ALL MUSIC, ARTISTS, PLAYLIST, Convertir, Convertir web) et l'écran iPod. |
-| `MainWindow.xaml.cs` | Toute la logique de la fenêtre : navigation, appels au backend, double-clics, animation du CD, barre de progression, convertisseur, téléchargement web. |
+| `MainWindow.xaml` | La disposition de la fenêtre. Tout est dessiné sur un canevas de 1006 × 1006 px, mis à l'échelle automatiquement. Contient ALL MUSIC, ARTISTS, PLAYLIST, À SUIVRE, Convertir, Convertir web et l'écran iPod. |
+| `MainWindow.xaml.cs` | Navigation, appels au backend, recherche, imports, playlists, file « À suivre », menus contextuels, animation du CD, barre de progression, convertisseur et téléchargements. |
 | `ApiClient.cs` | Toutes les requêtes HTTP vers le backend. Il lit aussi les messages d'erreur JSON pour les afficher proprement. |
 | `Models.cs` | Les classes qui reçoivent les données JSON : `Song`, `AlbumDto`, `ArtistDto`, `PlaylistDto`. |
-| `MusicPlayer.cs` | Le moteur de lecture. `PlayQueue` gère la file de titres (suivant, précédent, fin de liste). `MusicPlayer` utilise `MediaPlayer` de WPF pour lire les titres depuis le backend et envoie des événements quand le titre ou l'état de lecture change. |
+| `MusicPlayer.cs` | Le moteur de lecture. `PlayQueue` gère l'ordre de l'album, de l'artiste ou de la playlist en cours; `UpNextQueue` gère les titres ajoutés « à suivre ». `MusicPlayer` donne la priorité à cette dernière et utilise `MediaPlayer` de WPF pour lire les titres depuis le backend. |
 | `EditSongWindow.cs` | La fenêtre « Modifier les infos » : titre, artiste, album et CD. Elle est créée dans le code, pas en XAML. |
 | `CursorHelper.cs` | Ancienne tentative de fabriquer un curseur à partir d'un PNG en mémoire. Remplacée par un vrai fichier `.cur`. Le fichier n'est plus appelé, on peut le supprimer. |
 | `make_cursor.py` | Script Python qui convertit `Assets/mouse.png` en `Assets/mouse.cur`. |
@@ -236,6 +246,7 @@ classDiagram
         +updateSong(id, title, artist, album, cd) Song
         +listArtists() List~ArtistDto~
         +fileOf(id) Path
+        +importFile(src) Song
     }
     class PlaylistLibrary {
         +list() List~Playlist~
@@ -279,6 +290,13 @@ classDiagram
     }
     class WebDownloadService {
         +download(url, format) Path
+        +downloadPlaylist(url) Path
+    }
+    class PlaylistImporter {
+        +importYoutubePlaylist(url) Result
+    }
+    class ImportController {
+        +youtube(body) Result
     }
     class ProcessRunner {
         +run(command, workDir, timeout, hint)$
@@ -287,21 +305,38 @@ classDiagram
     class ToolStatusService {
         +status() Map
     }
+    class LibraryController
+    class PlaylistController
+    class ToolsController
+    class StatusController
     class MusicPlayer {
         +Play(songs, start)
-        +PlaySong(song)
+        +PlayFromUpNext(song)
         +Resume()
         +Pause()
-        +Next()
+        +Next(auto)
         +Previous()
+        +HasSource bool
         +Position TimeSpan
     }
     class PlayQueue {
         +Load(songs, start)
-        +AddToEnd(song)
-        +Next() Song
+        +SetShuffle(on)
+        +Next(auto) Song
         +Previous() Song
+        +Current Song
+        +Shuffle bool
+        +Repeat RepeatMode
+    }
+    class UpNextQueue {
+        +Enqueue(song)
+        +PlayNext(song)
+        +Dequeue() Song
+        +RemoveAt(index)
+        +Move(from, to)
         +Clear()
+        +Count int
+        +Items IReadOnlyList~Song~
     }
     class ApiClient {
         +GetSongsAsync()
@@ -309,10 +344,13 @@ classDiagram
         +UpdateSongAsync(id, ...)
         +ConvertAsync(path, from, to)
         +DownloadFromWebAsync(url, format)
+        +DownloadAndImportAsync(url)
+        +ImportYoutubePlaylistAsync(url)
     }
     class MainWindow {
         +ShowPlayer()
         +ShowLibrary()
+        +ShowQueue()
         +ChangeCd(song)
     }
  
@@ -323,33 +361,46 @@ classDiagram
     ArtistDto "1" o-- "1..*" AlbumDto
     ConversionService ..> ProcessRunner
     WebDownloadService ..> ProcessRunner
+    PlaylistImporter ..> WebDownloadService
+    PlaylistImporter ..> MusicLibrary
+    PlaylistImporter ..> PlaylistLibrary
+    ImportController ..> PlaylistImporter
+    LibraryController ..> MusicLibrary
+    PlaylistController ..> PlaylistLibrary
+    ToolsController ..> ConversionService
+    ToolsController ..> WebDownloadService
+    ToolsController ..> MusicLibrary
+    StatusController ..> ToolStatusService
     ToolStatusService ..> ConversionService
     ToolStatusService ..> WebDownloadService
+    ToolStatusService ..> ProcessRunner
     MusicPlayer *-- PlayQueue
+    MusicPlayer *-- UpNextQueue
     MusicPlayer ..> Song
     MainWindow ..> MusicPlayer
     MainWindow ..> ApiClient
     MainWindow ..> EditSongWindow
-    ApiClient ..> MusicLibrary : REST
-    ApiClient ..> PlaylistLibrary : REST
-    ApiClient ..> ConversionService : REST
-    ApiClient ..> WebDownloadService : REST
+    ApiClient ..> LibraryController : REST
+    ApiClient ..> PlaylistController : REST
+    ApiClient ..> ToolsController : REST
+    ApiClient ..> ImportController : REST
 ```
  
-### 6.2 Diagramme de séquence : lire un titre depuis la bibliothèque
+### 6.2 Diagramme de séquence : lecture et file « À suivre »
  
 ```mermaid
 sequenceDiagram
     actor U as Utilisateur
     participant W as MainWindow
-    participant A as ApiClient
+    participant P as MusicPlayer
+    participant C as PlayQueue
+    participant Q as UpNextQueue
     participant B as Backend (REST)
     participant L as MusicLibrary
-    participant P as MusicPlayer
  
     U->>W: Double-clic sur un titre
     W->>P: Play(songs, index)
-    P->>P: Queue.Load(songs, index)
+    P->>C: Load(songs, index)
     P->>B: GET /api/songs/{id}/stream
     B->>L: fileOf(id)
     L-->>B: chemin du MP3
@@ -359,6 +410,27 @@ sequenceDiagram
     W->>W: Affiche titre et artiste
     P-->>W: PlayingChanged(true)
     W->>W: Le CD se met à tourner
+    opt Ajouter depuis la bibliothèque ou la vue artiste
+        U->>W: Clic droit : « Lire ensuite » ou « Ajouter à la file »
+        W->>Q: PlayNext(song) ou Enqueue(song)
+        Q-->>W: Changed
+        W->>W: Rafraîchir la page « À suivre »
+    end
+    opt Fin du titre
+        P->>P: Next(auto = true)
+        alt Répétition du titre activée sur le contexte en cours
+            P->>P: Relancer le titre courant
+        else File « À suivre » non vide
+            P->>Q: Dequeue()
+            P->>B: GET /api/songs/{id}/stream
+            B->>L: fileOf(id)
+            L-->>B: chemin du MP3
+            B-->>P: flux audio
+        else File vide
+            P->>C: Next(auto = true)
+            C-->>P: Titre suivant du contexte (ou fin)
+        end
+    end
     loop Toutes les 250 ms
         W->>P: Position / Duration
         W->>W: Met à jour la barre et le temps
@@ -394,25 +466,38 @@ sequenceDiagram
     W->>U: Boîte « Enregistrer sous »
 ```
  
-### 6.4 Diagramme d'activité : téléchargement depuis un lien
+### 6.4 Diagramme d'activité : téléchargement et import depuis un lien
  
 ```mermaid
 flowchart TD
     Start([Début]) --> Paste[Coller le lien]
     Paste --> Empty{Lien vide ?}
     Empty -- oui --> Err1[Message : colle un lien]
-    Empty -- non --> Format[Choisir mp3 ou mp4]
-    Format --> Send[POST /api/download]
-    Send --> Valid{http ou https<br/>et hôte présent ?}
+    Empty -- non --> Action{Action souhaitée ?}
+    Action -- Télécharger un média --> Format[Choisir mp3 ou mp4]
+    Format --> Download[POST /api/download]
+    Action -- Ajouter un MP3 à l'app --> CheckMp3{Format mp3 ?}
+    CheckMp3 -- non --> ErrFormat[Choisir mp3 pour l'ajouter à la bibliothèque]
+    CheckMp3 -- oui --> AddSong[POST /api/download/import]
+    Action -- Importer une playlist ou un album --> ImportPlaylist[POST /api/import/youtube-playlist]
+    Download --> Valid{Lien http/https<br/>avec hôte présent ?}
+    AddSong --> Valid
+    ImportPlaylist --> Valid
     Valid -- non --> Err2[Erreur 400 : lien invalide]
     Valid -- oui --> Tool{yt-dlp trouvé ?}
     Tool -- non --> Err3[Erreur : installer yt-dlp et ffmpeg]
     Tool -- oui --> Run[yt-dlp télécharge<br/>et convertit]
     Run --> Done{Fichier produit ?}
     Done -- non --> Err4[Erreur : aucun fichier]
-    Done -- oui --> Save[Boîte « Enregistrer sous »]
+    Done -- oui --> Result{Action choisie ?}
+    Result -- Télécharger --> Save[Boîte « Enregistrer sous »]
+    Result -- Ajouter un MP3 --> Library[Ajouter à la bibliothèque<br/>et éventuellement à une playlist]
+    Result -- Playlist / album --> CreatePlaylist[Importer les titres<br/>et créer la playlist]
     Save --> End([Fin])
+    Library --> End
+    CreatePlaylist --> End
     Err1 --> End
+    ErrFormat --> End
     Err2 --> End
     Err3 --> End
     Err4 --> End
@@ -444,7 +529,7 @@ flowchart TD
  
 | Technologie | Où | Pourquoi |
 |---|---|---|
-| **Java** (JDK 17 minimum) | Backend | Langage du backend. |
+| **Java** (JDK 25) | Backend | Langage du backend; cette version est requise par la configuration Maven. |
 | **Spring Boot** (version indiquée dans `pom.xml`) | Backend | Serveur web, API REST, injection des services. |
 | **Maven** | Backend | Compilation et création du `.jar`. |
 | **C#** | Frontend | Langage de l'interface. |
@@ -484,7 +569,7 @@ flowchart TD
 ### Prérequis
  
 - Windows 10 ou 11, 64 bits.
-- **JDK 17** ou plus récent (pour le backend).
+- **JDK 25** (version ciblée par le backend Maven).
 - **.NET 8 SDK** (pour compiler le frontend).
 - **Maven** (pour compiler le backend).
 - Les outils externes du tableau ci-dessus.
@@ -493,7 +578,7 @@ flowchart TD
 Dans PowerShell :
  
 ```powershell
-winget install EclipseAdoptium.Temurin.17.JDK
+winget install EclipseAdoptium.Temurin.25.JDK
 winget install Microsoft.DotNet.SDK.8
 winget install Apache.Maven
 winget install TheDocumentFoundation.LibreOffice
@@ -578,7 +663,7 @@ Le nom du `.jar` n'a pas d'importance : l'application prend le premier `.jar` tr
  
 Double-clique sur `BaddiePlayer.exe`. Pour un raccourci sur le bureau : clic droit, **Envoyer vers > Bureau (créer un raccourci)**.
  
-Le backend a toujours besoin de **Java 17 ou plus récent** sur le PC qui lance l'application, car il s'exécute avec `java -jar`.
+Le backend a besoin de **Java 25** sur le PC qui lance l'application, car il s'exécute avec `java -jar`.
  
 ---
  
@@ -615,8 +700,10 @@ Les outils externes sont lancés avec `ProcessBuilder`, en liste d'arguments et 
  
 ## 12. État actuel et limites connues
  
-- **Les playlists n'ont pas encore l'organisation prévue.** Elles sont fonctionnelles (liste, création, suppression, lecture), mais l'écran n'a pas encore été refait selon la maquette.
-- **Les tests ne sont pas automatisés.** Le projet a été vérifié à la main, en lançant l'application et en testant chaque écran.
+- **Pas de suite de tests automatisés pour le moment.** Les commandes de build vérifient la compilation, mais les parcours de l'interface et les intégrations avec les outils externes doivent être testés manuellement.
+- **La file « À suivre » n'est pas persistante.** Elle est gardée en mémoire par l'interface et est perdue à la fermeture de l'application.
+- **L'import d'une playlist YouTube n'est pas transactionnel.** Si un téléchargement ou une importation échoue en cours de route, une playlist ou une partie des titres peut rester dans la bibliothèque.
+- **Les téléchargements et imports web dépendent de yt-dlp, ffmpeg et des changements des sites concernés.** Certaines vidéos ou playlists peuvent être privées, indisponibles ou non prises en charge.
 - **La conversion PDF vers DOCX ou PPTX est de qualité moyenne.** LibreOffice ne reconstruit pas toujours fidèlement les mises en page complexes.
 - **Modifier un titre pendant qu'il joue** : le nouveau nom n'apparaît qu'à la lecture suivante.
 - **Écriture des tags pendant la lecture** : sous Windows, l'écriture peut échouer si le fichier est ouvert par le lecteur. Mets la lecture en pause ou change de titre, puis réessaie.
