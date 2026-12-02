@@ -1,0 +1,161 @@
+@startuml
+skinparam classAttributeIconSize 0
+left to right direction
+
+' ===== Backend Java =====
+class MusicLibrary {
+  +listSongs()
+  +uploadSong(file)
+  +updateSong(id, title, artist, album, cd)
+  +listArtists()
+  +importFile(src)
+}
+class PlaylistLibrary {
+  +list()
+  +createPlaylist(name)
+  +deletePlaylist(id)
+  +addSong(playlistId, songId)
+  +removeSong(playlistId, songId)
+  +reorder(playlistId, from, to)
+}
+class PlaylistImporter {
+  +importYoutubePlaylist(url)
+}
+class ConversionService {
+  +convert(file, from, to)
+}
+class WebDownloadService {
+  +download(url, format)
+  +downloadPlaylist(url)
+}
+class ProcessRunner {
+  +run(command, workDir, timeout, hint)
+  +resolve(configured, candidates)
+}
+class ToolStatusService {
+  +status()
+}
+
+class Song {
+  +UUID id
+  +String title
+  +String artist
+  +String album
+  +String sourceUri
+  +int durationSec
+  +int cd
+}
+class Playlist {
+  +UUID id
+  +String name
+  +List~UUID~ songIds
+  +addSong(songId)
+  +removeSong(songId)
+  +reorder(from, to)
+}
+class ArtistDto {
+  +UUID id
+  +String name
+  +int numberOfSongs
+  +int numberOfAlbums
+}
+class AlbumDto {
+  +UUID id
+  +String name
+  +String artistName
+  +int numberOfSongs
+  +List~Song~ songs
+}
+
+class LibraryController
+class PlaylistController
+class ToolsController
+class ImportController
+class StatusController
+
+' ===== Interface C# WPF =====
+class MainWindow {
+  +ShowPlayer()
+  +ShowLibrary()
+  +ShowQueue()
+  +ChangeCd(song)
+}
+class MusicPlayer {
+  +Play(songs, start)
+  +PlayFromUpNext(song)
+  +Resume()
+  +Pause()
+  +Next(auto)
+  +Previous()
+  +HasSource
+}
+class PlayQueue {
+  +Load(songs, start)
+  +SetShuffle(on)
+  +Next(auto)
+  +Previous()
+  +Current
+  +Shuffle
+  +Repeat
+}
+class UpNextQueue {
+  +Enqueue(song)
+  +PlayNext(song)
+  +Dequeue()
+  +RemoveAt(index)
+  +Move(from, to)
+  +Clear()
+  +Count
+  +Items
+}
+class ApiClient {
+  +GetSongsAsync()
+  +UploadSongAsync(path)
+  +UpdateSongAsync(id, ...)
+  +ConvertAsync(path, from, to)
+  +DownloadFromWebAsync(url, format)
+  +DownloadAndImportAsync(url)
+  +ImportYoutubePlaylistAsync(url)
+}
+class EditSongWindow
+enum RepeatMode {
+  Off
+  One
+  All
+}
+
+MusicLibrary "1" o-- "*" Song
+PlaylistLibrary "1" o-- "*" Playlist
+Playlist "1" ..> "*" Song : références par identifiant
+ArtistDto "1" o-- "*" AlbumDto
+AlbumDto "1" o-- "*" Song
+PlaylistImporter ..> WebDownloadService
+PlaylistImporter ..> MusicLibrary
+PlaylistImporter ..> PlaylistLibrary
+ConversionService ..> ProcessRunner
+WebDownloadService ..> ProcessRunner
+ToolStatusService ..> ConversionService
+ToolStatusService ..> WebDownloadService
+ToolStatusService ..> ProcessRunner
+
+LibraryController ..> MusicLibrary
+PlaylistController ..> PlaylistLibrary
+ToolsController ..> ConversionService
+ToolsController ..> WebDownloadService
+ToolsController ..> MusicLibrary
+ImportController ..> PlaylistImporter
+StatusController ..> ToolStatusService
+
+MainWindow ..> MusicPlayer
+MainWindow ..> ApiClient
+MainWindow ..> EditSongWindow
+MusicPlayer *-- PlayQueue : contexte courant
+MusicPlayer *-- UpNextQueue : file prioritaire
+MusicPlayer ..> Song
+PlayQueue ..> RepeatMode
+UpNextQueue ..> Song
+ApiClient ..> LibraryController : REST
+ApiClient ..> PlaylistController : REST
+ApiClient ..> ToolsController : REST
+ApiClient ..> ImportController : REST
+@enduml

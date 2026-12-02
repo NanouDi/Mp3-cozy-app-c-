@@ -371,6 +371,8 @@ classDiagram
     ToolsController ..> WebDownloadService
     ToolsController ..> MusicLibrary
     StatusController ..> ToolStatusService
+    ToolStatusService ..> ConversionService
+    ToolStatusService ..> WebDownloadService
     ToolStatusService ..> ProcessRunner
     MusicPlayer *-- PlayQueue
     MusicPlayer *-- UpNextQueue
@@ -382,7 +384,6 @@ classDiagram
     ApiClient ..> PlaylistController : REST
     ApiClient ..> ToolsController : REST
     ApiClient ..> ImportController : REST
-    ApiClient ..> StatusController : REST
 ```
  
 ### 6.2 Diagramme de séquence : lecture et file « À suivre »
@@ -528,7 +529,7 @@ flowchart TD
  
 | Technologie | Où | Pourquoi |
 |---|---|---|
-| **Java** (JDK 17 minimum) | Backend | Langage du backend. |
+| **Java** (JDK 25) | Backend | Langage du backend; cette version est requise par la configuration Maven. |
 | **Spring Boot** (version indiquée dans `pom.xml`) | Backend | Serveur web, API REST, injection des services. |
 | **Maven** | Backend | Compilation et création du `.jar`. |
 | **C#** | Frontend | Langage de l'interface. |
